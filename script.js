@@ -1,3 +1,4 @@
+
 import { mapClasses, previews } from "./data.js";
 
 document.addEventListener("DOMContentLoaded", function() {
@@ -6,6 +7,9 @@ document.addEventListener("DOMContentLoaded", function() {
     const items = document.querySelectorAll(".item");
     let activePreview = null;
     let isMouseOverItem = false;
+    let autoSlideTimer = null;
+    let currentIndex = 0;
+    const totalItems = items.length;
 
     // Создаем элементы превью
     previews.forEach((preview, index) => {
@@ -112,52 +116,85 @@ document.addEventListener("DOMContentLoaded", function() {
         });
     }
 
+    function showPreview(index) {
+        // Если мышь над элементом, не переключаем автоматически
+        if (isMouseOverItem) return;
+        
+        const newPreview = document.querySelector(`.preview-${index + 1}`);
+        if (!newPreview) return;
+
+        // Меняем фон
+        const imgSrc = `./image/${index + 1}.jpg`;
+        changeBackground(imgSrc);
+
+        // Если уже есть активное превью, сбрасываем его
+        if (activePreview && activePreview !== newPreview) {
+            resetPreview(activePreview);
+            gsap.to(activePreview, { opacity: 0, duration: 0.2 });
+        }
+
+        // Показываем новое превью
+        activePreview = newPreview;
+        gsap.to(activePreview, { opacity: 1, duration: 0.3 });
+
+        // Анимируем текстовые элементы
+        const variant = activePreview.className.split(" ")
+            .find(className => className.startsWith("variant-"));
+        const offsets = getVariantOffsets(variant);
+        
+        Object.entries(offsets).forEach(([elementClass, transform]) => {
+            const element = activePreview.querySelector(`.preview-${elementClass}`);
+            if (element) {
+                gsap.to(element, {
+                    x: 0,
+                    y: 0,
+                    opacity: 1,
+                    duration: 0.6,
+                    ease: "power3.out"
+                });
+            }
+        });
+
+        // Анимируем изображение превью
+        const previewImg = activePreview.querySelector(".preview-img");
+        gsap.to(previewImg, {
+            clipPath: "polygon(0% 0%, 100% 0%, 100% 100%, 0% 100%)",
+            duration: 1,
+            ease: "power3.out"
+        });
+    }
+
+    function nextSlide() {
+        currentIndex = (currentIndex + 1) % totalItems;
+        showPreview(currentIndex);
+    }
+
+    function startAutoSlide() {
+        // Останавливаем предыдущий таймер, если он был
+        if (autoSlideTimer) {
+            clearInterval(autoSlideTimer);
+        }
+        // Запускаем новый таймер (каждые 3 секунды)
+        autoSlideTimer = setInterval(nextSlide, 3000);
+    }
+
+    function stopAutoSlide() {
+        if (autoSlideTimer) {
+            clearInterval(autoSlideTimer);
+            autoSlideTimer = null;
+        }
+    }
+
     // Обработчики для элементов списка
     items.forEach((item, index) => {
         item.addEventListener("mouseenter", () => {
             isMouseOverItem = true;
-            const newPreview = document.querySelector(`.preview-${index + 1}`);
-            if (!newPreview) return;
-
-            // Меняем фон
-            const imgSrc = `./image/${index + 1}.jpg`;
-            changeBackground(imgSrc);
-
-            // Если уже есть активное превью, сбрасываем его
-            if (activePreview && activePreview !== newPreview) {
-                resetPreview(activePreview);
-                gsap.to(activePreview, { opacity: 0, duration: 0.2 });
-            }
-
-            // Показываем новое превью
-            activePreview = newPreview;
-            gsap.to(activePreview, { opacity: 1, duration: 0.3 });
-
-            // Анимируем текстовые элементы
-            const variant = activePreview.className.split(" ")
-                .find(className => className.startsWith("variant-"));
-            const offsets = getVariantOffsets(variant);
+            // Останавливаем авто-переключение при наведении
+            stopAutoSlide();
             
-            Object.entries(offsets).forEach(([elementClass, transform]) => {
-                const element = activePreview.querySelector(`.preview-${elementClass}`);
-                if (element) {
-                    gsap.to(element, {
-                        x: 0,
-                        y: 0,
-                        opacity: 1,
-                        duration: 0.6,
-                        ease: "power3.out"
-                    });
-                }
-            });
-
-            // Анимируем изображение превью
-            const previewImg = activePreview.querySelector(".preview-img");
-            gsap.to(previewImg, {
-                clipPath: "polygon(0% 0%, 100% 0%, 100% 100%, 0% 100%)",
-                duration: 1,
-                ease: "power3.out"
-            });
+            // Показываем превью при наведении
+            showPreview(index);
+            currentIndex = index;
         });
 
         item.addEventListener("mouseleave", () => {
@@ -177,6 +214,9 @@ document.addEventListener("DOMContentLoaded", function() {
                     
                     // Возвращаем фон по умолчанию
                     changeBackground("./image/1.jpg");
+                    
+                    // Запускаем авто-переключение с текущего индекса
+                    startAutoSlide();
                 }
             }, 100);
         });
@@ -184,4 +224,10 @@ document.addEventListener("DOMContentLoaded", function() {
 
     // Устанавливаем начальный фон
     changeBackground("./image/1.jpg");
+    
+    // Запускаем авто-переключение через 1 секунду после загрузки
+    setTimeout(() => {
+        showPreview(0);
+        startAutoSlide();
+    }, 1000);
 });
